@@ -1,13 +1,15 @@
 use std::path::PathBuf;
 
+mod compiler;
 mod encoder;
 mod error;
 mod renderer;
 
-pub use crate::{encoder::Encoder, error::Error, renderer::Renderer};
-use crate::{
-    error::Warning,
-    renderer::{CompiledFrame, has_continue_marker},
+pub use crate::{
+    compiler::Compiler,
+    encoder::Encoder,
+    error::{Error, Warning},
+    renderer::Renderer,
 };
 
 // TODO maybe do more than tune the encoder with this info (dev could be watch, and release standalone call, this makes it simpler to use (less options same functionality))
@@ -26,6 +28,7 @@ pub struct Config {
     pub bitrate: u32,
     pub profile: Profile,
     pub inputs: Vec<(String, String)>,
+    pub frame: u32,
 }
 
 pub struct Tool;
@@ -38,49 +41,38 @@ pub struct Stats {
 impl Tool {
     pub fn generate_video(config: impl Into<Config>) -> Result<Stats, Error> {
         let config = &config.into();
-        let mut renderer: Renderer = config.try_into()?;
+        let mut compiler: Compiler = config.try_into()?;
+        let renderer: Renderer = config.try_into()?;
         let mut encoder: Encoder = config.try_into()?;
-        let mut warning_collector = Vec::new();
-        loop {
-            let CompiledFrame { document, warnings } = renderer.compile_frame()?;
-            if !has_continue_marker(&document) {
-                break;
-            }
 
-            warning_collector.extend(warnings);
-
-            let rendered = renderer.render_frame(document)?;
-
-            encoder.push_frame(rendered)?;
-            renderer.frame += 1;
+        for compiled in compiler.generate_frames() {
+            compiled
+                .and_then(|f| renderer.render(f))
+                .and_then(|f| encoder.encode(f))?
         }
+
         encoder.finish()?;
+
         Ok(Stats {
-            frames: renderer.frame,
-            warnings: warning_collector,
+            frames: compiler.config.frame,
+            warnings: compiler.warnings,
         })
     }
 
     pub fn validate_video(config: impl Into<Config>) -> Result<Stats, Error> {
         let config = &config.into();
-        let mut renderer: Renderer = config.try_into()?;
-        let mut warning_collector = Vec::new();
-        loop {
-            let CompiledFrame { document, warnings } = renderer.compile_frame()?;
-            if !has_continue_marker(&document) {
-                break;
-            }
+        let mut compiler: Compiler = config.try_into()?;
+        let renderer: Renderer = config.try_into()?;
 
-            warning_collector.extend(warnings);
-
-            let rendered = renderer.render_frame(document)?;
-            renderer.validate_render(&rendered)?;
-            renderer.frame += 1;
+        for compiled in compiler.generate_frames() {
+            compiled
+                .and_then(|f| renderer.render(f))
+                .and_then(|f| renderer.validate(&f))?
         }
 
         Ok(Stats {
-            frames: renderer.frame,
-            warnings: warning_collector,
+            frames: compiler.config.frame,
+            warnings: compiler.warnings,
         })
     }
 }

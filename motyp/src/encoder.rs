@@ -101,7 +101,7 @@ impl Encoder {
         })
     }
 
-    pub fn push_frame(&mut self, frame: RenderedFrame) -> Result<(), Error> {
+    pub fn encode(&mut self, frame: RenderedFrame) -> Result<(), Error> {
         rgba_to_yuv420(
             &mut self.yuv,
             &frame.data.take(),

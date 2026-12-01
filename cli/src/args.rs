@@ -14,6 +14,7 @@ pub struct Cli {
 impl From<&Config> for motyp::Config {
     fn from(value: &Config) -> Self {
         Self {
+            frame: value.frame as _,
             width: value.width as _,
             height: value.height as _,
             fps: value.fps as _,
@@ -42,6 +43,9 @@ pub struct Config {
 
     #[clap(long, default_value_t = 60)]
     pub fps: u8,
+
+    #[clap(long, default_value_t = 0)]
+    pub frame: u32,
 
     #[clap(short, long, default_value = "out.mp4")]
     pub output: PathBuf,
