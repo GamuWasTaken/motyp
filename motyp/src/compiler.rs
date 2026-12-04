@@ -162,16 +162,6 @@ impl Compiler {
         })
     }
 
-    pub fn get_meta(frame: &CompiledFrame, label: &str) -> Option<Value> {
-        let searcher = frame.document.introspector();
-        let width = searcher
-            .query_label(Label::new(PicoStr::intern(label))?)
-            .ok()?
-            .to_packed::<MetadataElem>()?;
-
-        Some(width.clone().into_value())
-    }
-
     pub const FRAME_FILE: &str = "motyp_frame";
     pub fn is_frame_file(id: FileId) -> bool {
         matches!(id.root(), VirtualRoot::Project)

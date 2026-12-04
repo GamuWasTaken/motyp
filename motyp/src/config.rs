@@ -1,6 +1,10 @@
 use std::{collections::HashMap, path::PathBuf};
 
-use typst::foundations::Value;
+use typst::{
+    foundations::{Label, Value},
+    introspection::{Introspector, MetadataElem},
+    utils::PicoStr,
+};
 
 use crate::{Compiler, Error, compiler};
 
@@ -95,21 +99,31 @@ impl PartialConfig {
 
 // MAYBE: Emit a warning if we hit the None branch (if the user writes it is to use them)
 macro_rules! get_meta {
-    ($name:literal in $frame: ident as number) => {
-        Compiler::get_meta(&$frame, $name).and_then(|v| match v {
-            Value::Float(f) => Some(f as _),
-            Value::Int(i) => Some(i as _),
-            _ => None,
-        })
+    ($searcher: ident for $frame:literal as number) => {
+        $searcher
+            .query_label(Label::new(PicoStr::intern($frame)).unwrap())
+            .ok()
+            .and_then(|c| c.to_packed::<MetadataElem>())
+            .and_then(|p| match &p.value {
+                Value::Float(f) => Some(*f as _),
+                Value::Int(i) => Some(*i as _),
+                _ => None,
+            })
     };
 
-    ($name:literal in $frame: ident as string) => {
-        Compiler::get_meta(&$frame, $name).and_then(|v| match v {
-            Value::Str(s) => Some(s.as_str().into()),
-            _ => None,
-        })
+    ($searcher: ident for $frame:literal as string) => {
+        $searcher
+            .query_label(Label::new(PicoStr::intern($frame)).unwrap())
+            .ok()
+            .and_then(|c| c.to_packed::<MetadataElem>())
+            .and_then(|p| match &p.value {
+                Value::Str(s) => Some(s.as_str().into()),
+                _ => None,
+            })
     };
 }
+
+// TODO make a standard for metadata read from the typ file, also a schema for the input data
 impl TryFrom<PathBuf> for PartialConfig {
     type Error = Error;
 
@@ -121,13 +135,14 @@ impl TryFrom<PathBuf> for PartialConfig {
         let mut compiler = Compiler::new(config)?;
         // Compile the file
         let frame = compiler.compile(0)?;
-        // Go meta by meta
-        let width = get_meta!("motyp-width" in frame as number);
-        let height = get_meta!("motyp-height" in frame as number);
-        let fps = get_meta!("motyp-fps" in frame as number);
-        let bitrate = get_meta!("motyp-bitrate" in frame as number);
+        let search = frame.document.introspector();
 
-        let output = get_meta!("motyp-output" in frame as string);
+        // Go meta by meta
+        let width: Option<u16> = get_meta!(search for "motyp-width" as number);
+        let height = get_meta!(search for "motyp-height" as number);
+        let fps = get_meta!(search for "motyp-fps" as number);
+        let bitrate = get_meta!(search for "motyp-bitrate" as number);
+        let output = get_meta!(search for "motyp-output" as string);
 
         Ok(Self {
             width,

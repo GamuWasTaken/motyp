@@ -8,6 +8,11 @@ fn main() -> Result<(), motyp::Error> {
     let args = Cli::parse();
 
     let motyp: Tool = (&args).try_into()?;
+
+    dbg!(&motyp.config);
+
+    todo!();
+
     let res = match args.command {
         args::Commands::Compile => motyp.generate_video(),
         args::Commands::Validate => motyp.validate_video(),

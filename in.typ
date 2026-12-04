@@ -1,4 +1,7 @@
 
+
+#metadata(123)<motyp-width>
+
 #let frame = int(read("motyp_frame").trim())
 #let animation = sys.inputs.at("animation", default: (
   width: 1920,
