@@ -56,7 +56,7 @@ impl Config {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug)]
 pub struct PartialConfig {
     pub width: Option<u16>,
     pub height: Option<u16>,
@@ -65,36 +65,6 @@ pub struct PartialConfig {
     pub bitrate: Option<u32>,
     pub profile: Option<Profile>,
     pub inputs: Vec<(String, String)>,
-}
-
-impl PartialConfig {
-    pub fn update(self, other: Self) -> Self {
-        Self {
-            width: other.width.or(self.width),
-            height: other.height.or(self.height),
-            fps: other.fps.or(self.fps),
-            output: other.output.or(self.output),
-            bitrate: other.bitrate.or(self.bitrate),
-            profile: other.profile.or(self.profile),
-            inputs: {
-                let mut map: HashMap<_, _> = self.inputs.into_iter().collect();
-                map.extend(other.inputs);
-                map.into_iter().collect()
-            },
-        }
-    }
-    pub fn complete(self) -> Config {
-        let default = Config::default();
-        Config {
-            width: self.width.unwrap_or(default.width),
-            height: self.height.unwrap_or(default.height),
-            fps: self.fps.unwrap_or(default.fps),
-            output: self.output.unwrap_or(default.output),
-            bitrate: self.bitrate.unwrap_or(default.bitrate),
-            profile: self.profile.unwrap_or(default.profile),
-            inputs: self.inputs,
-        }
-    }
 }
 
 // MAYBE: Emit a warning if we hit the None branch (if the user writes it is to use them)
@@ -124,6 +94,8 @@ macro_rules! get_meta {
 }
 
 // TODO make a standard for metadata read from the typ file, also a schema for the input data
+// TODO investigate why it takes 3 seconds to get the config, its less in release, but still it shouldnt be so long
+// TODO pass the config to th compiled file (we may need a refactor, i dont want to pass strings)
 impl TryFrom<PathBuf> for PartialConfig {
     type Error = Error;
 

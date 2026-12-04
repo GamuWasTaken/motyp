@@ -105,6 +105,7 @@ impl Compiler {
 
         let library = LazyHash::new(
             Library::builder()
+                // Inputs
                 .with_inputs(Dict::from_iter(config.data.iter().map(|(key, val)| {
                     (key.as_str().into(), Value::Str(val.as_str().into()))
                 })))

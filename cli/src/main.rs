@@ -11,8 +11,6 @@ fn main() -> Result<(), motyp::Error> {
 
     dbg!(&motyp.config);
 
-    todo!();
-
     let res = match args.command {
         args::Commands::Compile => motyp.generate_video(),
         args::Commands::Validate => motyp.validate_video(),
