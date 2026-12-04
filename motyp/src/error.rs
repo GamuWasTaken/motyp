@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use typst::diag::SourceDiagnostic;
+use typst::{diag::SourceDiagnostic, ecow::EcoVec};
 
 #[derive(Debug)]
 pub enum Warning {
@@ -40,7 +40,7 @@ pub enum Error {
     Config(String),
 
     // Cant compile input file
-    // Input file generates no pages TODO: warn if more than one is generated
+    // Input file generates no pages
     // Generated frame does not match config
     Typst(String),
 
@@ -99,5 +99,24 @@ impl core::fmt::Display for Error {
             | Error::Typst(error)
             | Error::Encoding(error) => f.write_str(error),
         }
+    }
+}
+
+impl From<EcoVec<SourceDiagnostic>> for Error {
+    fn from(value: EcoVec<SourceDiagnostic>) -> Self {
+        Self::Typst(
+            value
+                .iter()
+                .map(|e| {
+                    let mut message = e.message.to_string();
+                    for hint in &e.hints {
+                        message.push_str("\nhint: ");
+                        message.push_str(&hint.v);
+                    }
+                    message
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
     }
 }

@@ -9,12 +9,12 @@ use super::Error;
 
 use typst::{
     Library, LibraryExt, World,
-    diag::{FileResult, SourceDiagnostic},
-    foundations::{Bytes, Datetime, Dict, Duration, IntoValue, Label, NativeElement, Value},
+    diag::FileResult,
+    foundations::{Bytes, Datetime, Dict, Duration, NativeElement, Value},
     introspection::{Introspector, MetadataElem},
     syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot},
     text::{Font, FontBook},
-    utils::{LazyHash, PicoStr},
+    utils::LazyHash,
 };
 use typst_kit::{
     datetime::Time,
@@ -134,9 +134,7 @@ impl Compiler {
     pub fn compile(&mut self, frame: u32) -> Result<CompiledFrame, Error> {
         self.config.frame = frame;
         let warned = typst::compile::<PagedDocument>(self);
-        let document = warned
-            .output
-            .map_err(|e| Error::Typst(format_typst_errors(&e)))?;
+        let document = warned.output.map_err(Error::from)?;
 
         self.warnings
             .extend(warned.warnings.into_iter().map(Warning::Typst));
@@ -168,21 +166,7 @@ impl Compiler {
             && id.vpath().file_name() == Some(Self::FRAME_FILE)
     }
 }
-// TODO move this to the error module (Typst could wrap SourceDiagnostic??)
-fn format_typst_errors(errors: &[SourceDiagnostic]) -> String {
-    errors
-        .iter()
-        .map(|e| {
-            let mut message = e.message.to_string();
-            for hint in &e.hints {
-                message.push_str("\nhint: ");
-                message.push_str(&hint.v);
-            }
-            message
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
+
 impl World for Compiler {
     fn library(&self) -> &LazyHash<Library> {
         &self.library
