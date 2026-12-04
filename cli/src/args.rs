@@ -1,7 +1,13 @@
 use std::path::PathBuf;
 
 use clap::{ArgAction, Args, Parser, ValueEnum};
+use motyp::{Error, Tool};
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
+pub enum Commands {
+    Compile,
+    Validate,
+}
 #[derive(Parser)]
 #[command(version, about, color=clap::ColorChoice::Always)]
 pub struct Cli {
@@ -10,50 +16,28 @@ pub struct Cli {
 
     #[command(flatten)]
     pub config: Config,
-}
-impl From<&Config> for motyp::Config {
-    fn from(value: &Config) -> Self {
-        Self {
-            frame: value.frame as _,
-            width: value.width as _,
-            height: value.height as _,
-            fps: value.fps as _,
-            output: value.output.clone(),
-            input: value.input.clone(),
-            bitrate: value.bitrate,
-            profile: motyp::Profile::Dev,
-            inputs: value.inputs.clone(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
-pub enum Commands {
-    Compile,
-    Validate,
-}
-
-#[derive(Args)]
-pub struct Config {
-    #[clap(long, default_value_t = 1920)]
-    pub width: u16,
-
-    #[clap(long, default_value_t = 1080)]
-    pub height: u16,
-
-    #[clap(long, default_value_t = 60)]
-    pub fps: u8,
-
-    #[clap(long, default_value_t = 0)]
-    pub frame: u32,
-
-    #[clap(short, long, default_value = "out.mp4")]
-    pub output: PathBuf,
 
     pub input: PathBuf,
+}
+#[derive(Args, Clone)]
+pub struct Config {
+    #[clap(long)]
+    pub width: Option<u16>,
 
-    #[clap(long, default_value_t = 10_000_000)]
-    pub bitrate: u32,
+    #[clap(long)]
+    pub height: Option<u16>,
+
+    #[clap(long)]
+    pub fps: Option<u8>,
+
+    #[clap(short, long)]
+    pub output: Option<PathBuf>,
+
+    #[clap(long)]
+    pub bitrate: Option<u32>,
+
+    #[clap(short, long)]
+    pub profile: Option<Profile>,
 
     #[clap(
         long,
@@ -62,6 +46,20 @@ pub struct Config {
         value_parser = parse_input_pair
     )]
     pub inputs: Vec<(String, String)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
+pub enum Profile {
+    Dev,
+    Release,
+}
+impl From<Profile> for motyp::Profile {
+    fn from(value: Profile) -> Self {
+        match value {
+            Profile::Dev => motyp::Profile::Dev,
+            Profile::Release => motyp::Profile::Release,
+        }
+    }
 }
 
 fn parse_input_pair(raw: &str) -> Result<(String, String), String> {
@@ -74,4 +72,34 @@ fn parse_input_pair(raw: &str) -> Result<(String, String), String> {
     }
     let val = val.trim().to_owned();
     Ok((key, val))
+}
+
+impl From<Config> for motyp::PartialConfig {
+    fn from(value: Config) -> Self {
+        Self {
+            width: value.width as _,
+            height: value.height as _,
+            fps: value.fps as _,
+            output: value.output,
+            bitrate: value.bitrate,
+            profile: value.profile.map(Into::into),
+            inputs: value.inputs,
+        }
+    }
+}
+
+impl TryFrom<&Cli> for motyp::Tool {
+    type Error = Error;
+
+    fn try_from(value: &Cli) -> Result<Self, Self::Error> {
+        let base = motyp::Config::default();
+        let file = value.input.clone().try_into()?;
+        let args = value.config.clone().into();
+
+        Ok(Tool {
+            input: value.input.clone(),
+            frame: 0,
+            config: base.update(file).update(args),
+        })
+    }
 }

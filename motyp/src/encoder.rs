@@ -12,28 +12,28 @@ use crate::{Error, Profile, renderer::RenderedFrame};
 
 pub struct Config {
     pub bitrate: u32,
-    pub fps: f32,
-    pub height: u32,
+    pub fps: u8,
+    pub height: u16,
+    pub width: u16,
     pub output: PathBuf,
     pub profile: Profile,
-    pub width: u32,
 }
-impl From<&super::Config> for Config {
-    fn from(value: &super::Config) -> Self {
+impl From<&super::Tool> for Config {
+    fn from(value: &super::Tool) -> Self {
         Self {
-            bitrate: value.bitrate,
-            fps: value.fps,
-            height: value.height,
-            output: value.output.clone(),
-            profile: value.profile,
-            width: value.width,
+            width: value.config.width,
+            height: value.config.height,
+            fps: value.config.fps,
+            bitrate: value.config.bitrate,
+            output: value.config.output.clone(),
+            profile: value.config.profile,
         }
     }
 }
-impl TryFrom<&super::Config> for Encoder {
+impl TryFrom<&super::Tool> for Encoder {
     type Error = Error;
 
-    fn try_from(value: &super::Config) -> Result<Self, Self::Error> {
+    fn try_from(value: &super::Tool) -> Result<Self, Self::Error> {
         Self::new(value)
     }
 }
@@ -56,7 +56,7 @@ impl Encoder {
 
         let encoder_config = EncoderConfig::new()
             .bitrate(BitRate::from_bps(config.bitrate))
-            .max_frame_rate(FrameRate::from_hz(config.fps))
+            .max_frame_rate(FrameRate::from_hz(config.fps as _))
             .rate_control_mode(rate_control_mode)
             .skip_frames(false)
             .adaptive_quantization(false);
@@ -80,15 +80,15 @@ impl Encoder {
         let muxer = MuxerBuilder::new(file)
             .video(
                 VideoCodec::H264,
-                config.width,
-                config.height,
+                config.width as _,
+                config.height as _,
                 config.fps as _,
             )
             .build()
             .map_err(Error::muxer_init)?;
         let yuv = yuv::YuvPlanarImageMut::alloc(
-            config.width,
-            config.height,
+            config.width as _,
+            config.height as _,
             yuv::YuvChromaSubsampling::Yuv420,
         );
 
@@ -105,7 +105,7 @@ impl Encoder {
         rgba_to_yuv420(
             &mut self.yuv,
             &frame.data.take(),
-            self.config.width * 4,
+            self.config.width as u32 * 4,
             YuvRange::Limited,
             YuvStandardMatrix::Bt601,
             YuvConversionMode::Balanced,
@@ -135,7 +135,7 @@ impl Encoder {
 
         self.muxer
             .write_video(
-                (frame.id as f32 / self.config.fps) as _,
+                frame.id as f64 / self.config.fps as f64,
                 &self.bitstream,
                 matches!(encoded_stream.frame_type(), FrameType::IDR | FrameType::I),
             )

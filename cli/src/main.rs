@@ -4,23 +4,21 @@ use motyp::Tool;
 mod args;
 use crate::args::Cli;
 
-fn main() {
+fn main() -> Result<(), motyp::Error> {
     let args = Cli::parse();
 
-    let config = args.config;
-    let action = match args.command {
-        args::Commands::Compile => Tool::generate_video,
-        args::Commands::Validate => Tool::validate_video,
+    let motyp: Tool = (&args).try_into()?;
+    let res = match args.command {
+        args::Commands::Compile => motyp.generate_video(),
+        args::Commands::Validate => motyp.validate_video(),
     };
-
-    let res = action(&config);
 
     // TODO improve warning and error reporting
     match res {
         Ok(stats) => {
             println!(
                 "Done! Generated {} seconds",
-                stats.frames as f32 / config.fps as f32
+                stats.frames as f32 / motyp.config.fps as f32
             );
 
             if !stats.warnings.is_empty() {
@@ -32,6 +30,8 @@ fn main() {
         }
         Err(error) => println!("Ups! {error}"),
     }
+
+    Ok(())
 }
 
 /*

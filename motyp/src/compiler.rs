@@ -10,11 +10,11 @@ use super::Error;
 use typst::{
     Library, LibraryExt, World,
     diag::{FileResult, SourceDiagnostic},
-    foundations::{Bytes, Datetime, Dict, Duration, NativeElement, Value},
+    foundations::{Bytes, Datetime, Dict, Duration, IntoValue, Label, NativeElement, Value},
     introspection::{Introspector, MetadataElem},
     syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot},
     text::{Font, FontBook},
-    utils::LazyHash,
+    utils::{LazyHash, PicoStr},
 };
 use typst_kit::{
     datetime::Time,
@@ -25,18 +25,26 @@ use typst_kit::{
 };
 use typst_layout::PagedDocument;
 
+#[derive(Debug, Default)]
 pub struct Config {
-    data: Vec<(String, String)>,
-    input: PathBuf,
-    pub(crate) frame: u32,
+    pub data: Vec<(String, String)>,
+    pub input: PathBuf,
+    pub frame: u32,
 }
-impl From<&super::Config> for Config {
-    fn from(value: &super::Config) -> Self {
+impl From<&super::Tool> for Config {
+    fn from(value: &super::Tool) -> Self {
         Self {
             frame: value.frame,
             input: value.input.clone(),
-            data: value.inputs.clone(),
+            data: value.config.inputs.clone(),
         }
+    }
+}
+impl TryFrom<&super::Tool> for Compiler {
+    type Error = Error;
+
+    fn try_from(value: &super::Tool) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 
@@ -66,13 +74,6 @@ pub struct Compiler {
     files: FileStore<SystemFiles>,
     main: FileId,
     time: Time,
-}
-impl TryFrom<&super::Config> for Compiler {
-    type Error = Error;
-
-    fn try_from(value: &super::Config) -> Result<Self, Self::Error> {
-        Self::new(value)
-    }
 }
 impl Compiler {
     pub fn new(config: impl Into<Config>) -> Result<Self, Error> {
@@ -150,7 +151,7 @@ impl Compiler {
         })
     }
 
-    pub fn generate_frames(&mut self) -> impl Iterator<Item = Result<CompiledFrame, Error>> {
+    pub fn frames(&mut self) -> impl Iterator<Item = Result<CompiledFrame, Error>> {
         (self.config.frame..).map_while(|i| {
             let compiled = self.compile(i);
             match &compiled {
@@ -159,6 +160,16 @@ impl Compiler {
                 Ok(_) => None,
             }
         })
+    }
+
+    pub fn get_meta(frame: &CompiledFrame, label: &str) -> Option<Value> {
+        let searcher = frame.document.introspector();
+        let width = searcher
+            .query_label(Label::new(PicoStr::intern(label))?)
+            .ok()?
+            .to_packed::<MetadataElem>()?;
+
+        Some(width.clone().into_value())
     }
 
     pub const FRAME_FILE: &str = "motyp_frame";
